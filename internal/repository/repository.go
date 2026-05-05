@@ -82,7 +82,8 @@ type RawEmailRepository interface {
 type ReportRepository interface {
 	Create(ctx context.Context, report *Report) error
 	GetLatest(ctx context.Context) (*Report, error)
-	GetByMonth(ctx context.Context, year, month int) (*Report, error)
+	GetLatestByKind(ctx context.Context, kind string) (*Report, error)
+	GetByMonth(ctx context.Context, year, month int, kind string) (*Report, error)
 }
 
 type MerchantIconRepository interface {

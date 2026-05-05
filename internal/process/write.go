@@ -51,11 +51,13 @@ type SuggestedRule struct {
 	MatchType string `json:"match_type"`
 }
 
-// ReportInput is the JSON format Claude writes for monthly reports.
+// ReportInput is the JSON format Claude writes for weekly/monthly reports.
+// Monthly reports populate Sections; weekly reports populate Narrative.
 type ReportInput struct {
-	Year     int                        `json:"year"`
-	Month    int                        `json:"month"`
-	Sections []repository.ReportSection `json:"sections"`
+	Year      int                        `json:"year"`
+	Month     int                        `json:"month"`
+	Narrative string                     `json:"narrative,omitempty"`
+	Sections  []repository.ReportSection `json:"sections,omitempty"`
 }
 
 // WriteParsedEmails reads Claude's parse results from a JSON file and writes transactions to the DB.
@@ -193,11 +195,17 @@ func WriteReport(ctx context.Context, repo repository.Repository, jsonPath strin
 		return fmt.Errorf("parse JSON: %w", err)
 	}
 
+	kind := "weekly"
+	if len(input.Sections) > 0 {
+		kind = "monthly"
+	}
+
 	report := &repository.Report{
 		ID:        ulid.Make().String(),
 		Year:      input.Year,
 		Month:     input.Month,
-		Narrative: "",
+		Kind:      kind,
+		Narrative: input.Narrative,
 		Sections:  input.Sections,
 		Data:      string(data),
 		CreatedAt: time.Now().UTC(),

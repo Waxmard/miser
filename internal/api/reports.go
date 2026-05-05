@@ -19,7 +19,7 @@ type reportResponse struct {
 func (s *Server) handleLatestReport(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	report, err := s.repo.Reports().GetLatest(ctx)
+	report, err := s.repo.Reports().GetLatestByKind(ctx, "monthly")
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			jsonOK(w, nil)

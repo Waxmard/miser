@@ -117,6 +117,7 @@ type Report struct {
 	ID        string
 	Year      int
 	Month     int
+	Kind      string
 	Narrative string
 	Sections  []ReportSection
 	Data      string

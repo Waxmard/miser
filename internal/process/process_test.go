@@ -641,7 +641,7 @@ func TestWriteReport(t *testing.T) {
 		t.Fatalf("WriteReport() error: %v", err)
 	}
 
-	report, err := repo.Reports().GetByMonth(ctx, 2026, 3)
+	report, err := repo.Reports().GetByMonth(ctx, 2026, 3, "monthly")
 	if err != nil {
 		t.Fatalf("GetByMonth() error: %v", err)
 	}

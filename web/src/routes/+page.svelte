@@ -8,6 +8,44 @@
 
 	marked.setOptions({ gfm: true, breaks: true });
 
+	type NarrativeRow = { label: string; body: string };
+	type ParsedNarrative = { heading?: string; rows: NarrativeRow[]; action?: NarrativeRow };
+
+	function parseNarrative(text: string): ParsedNarrative {
+		const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+		const out: ParsedNarrative = { rows: [] };
+		const headingRe = /^\*\*(.+)\*\*\s*$/;
+		const rowRe = /^-\s+(?:\*\*)?(.+?)(?:\*\*)?\s*:\s*(.+)$/;
+
+		for (const line of lines) {
+			const h = line.match(headingRe);
+			if (h && !out.heading && out.rows.length === 0) {
+				out.heading = h[1].trim();
+				continue;
+			}
+			const r = line.match(rowRe);
+			if (r) {
+				const label = r[1].replace(/\*\*/g, '').trim();
+				const body = r[2].trim();
+				if (/^action$/i.test(label)) {
+					out.action = { label, body };
+				} else {
+					out.rows.push({ label, body });
+				}
+				continue;
+			}
+			// fallback: append to previous row body
+			if (out.rows.length > 0) {
+				out.rows[out.rows.length - 1].body += ' ' + line;
+			}
+		}
+		return out;
+	}
+
+	function renderInline(s: string): string {
+		return marked.parseInline(s) as string;
+	}
+
 	let IconPicker: ComponentType<SvelteComponent> | null = null;
 	async function ensureIconPicker() {
 		if (!IconPicker) {
@@ -309,11 +347,28 @@
 					{/each}
 				</div>
 			{:else if report.narrative}
-				<article class="narrative">
-					<div class="narrative-body">
-						{@html marked.parse(report.narrative)}
-					</div>
-				</article>
+				{@const parsed = parseNarrative(report.narrative)}
+				<div class="card narrative-card">
+					{#if parsed.heading}
+						<h3 class="narrative-heading">{parsed.heading}</h3>
+					{/if}
+					{#if parsed.rows.length > 0}
+						<ul class="report-item-list">
+							{#each parsed.rows as row}
+								<li class="report-item narrative-row">
+									<div class="narrative-label">{row.label}</div>
+									<div class="narrative-body-text">{@html renderInline(row.body)}</div>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+					{#if parsed.action}
+						<div class="narrative-action">
+							<div class="narrative-action-label">{parsed.action.label}</div>
+							<div class="narrative-body-text">{@html renderInline(parsed.action.body)}</div>
+						</div>
+					{/if}
+				</div>
 			{/if}
 		{/if}
 	{/if}
@@ -712,24 +767,69 @@
 		line-height: 1.5;
 	}
 
-	/* ── Narrative fallback (old reports) ───────────────── */
-	.narrative {
-		margin-top: 8px;
+	/* ── Narrative card (weekly-style markdown reports) ─── */
+	.narrative-card {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
 	}
 
-	.narrative-body {
+	.narrative-heading {
+		font-size: 0.882rem;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		color: var(--color-text);
+		margin: 0;
+	}
+
+	.narrative-row {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.narrative-label {
+		font-size: 0.647rem;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--color-accent);
+	}
+
+	.narrative-body-text {
+		font-size: 0.882rem;
+		line-height: 1.55;
+		color: var(--color-text);
+	}
+
+	.narrative-body-text :global(strong) { font-weight: 600; }
+	.narrative-body-text :global(em) { font-style: italic; }
+	.narrative-body-text :global(code) {
+		font-family: var(--font-mono);
+		font-size: 0.824rem;
+		background: var(--color-bg);
+		padding: 1px 5px;
+		border-radius: 3px;
+	}
+
+	.narrative-action {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 12px 14px;
+		margin-top: 4px;
 		border-left: 2px solid var(--color-accent);
-		padding-left: 24px;
-		font-family: var(--font-display);
-		font-size: 1rem;
-		line-height: 1.75;
-		color: var(--color-text-muted);
+		background: var(--color-bg);
+		border-radius: 0 4px 4px 0;
 	}
 
-	.narrative-body :global(p) { margin-bottom: 12px; }
-	.narrative-body :global(p:last-child) { margin-bottom: 0; }
-	.narrative-body :global(strong) { font-weight: 600; color: var(--color-text); }
-	.narrative-body :global(em) { font-style: italic; }
+	.narrative-action-label {
+		font-size: 0.647rem;
+		font-weight: 700;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--color-accent);
+	}
 
 	/* ── Amount colors ────────────────────────────────── */
 	.income {
