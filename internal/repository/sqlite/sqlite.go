@@ -99,6 +99,18 @@ func (d *DB) Migrate(ctx context.Context) error {
 		}
 	}
 
+	if version < 3 {
+		if err := migrateV3(ctx, tx); err != nil {
+			return fmt.Errorf("migrate v3: %w", err)
+		}
+	}
+
+	if version < 4 {
+		if err := migrateV4(ctx, tx); err != nil {
+			return fmt.Errorf("migrate v4: %w", err)
+		}
+	}
+
 	return tx.Commit()
 }
 
@@ -226,6 +238,54 @@ func migrateV2(ctx context.Context, tx *sql.Tx) error {
 		)`,
 
 		`INSERT INTO schema_version (version) VALUES (2)`,
+	}
+
+	for _, stmt := range stmts {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("exec %q: %w", stmt[:40], err)
+		}
+	}
+
+	return nil
+}
+
+func migrateV3(ctx context.Context, tx *sql.Tx) error {
+	stmts := []string{
+		`ALTER TABLE reports ADD COLUMN sections TEXT`,
+		`INSERT INTO schema_version (version) VALUES (3)`,
+	}
+
+	for _, stmt := range stmts {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("exec %q: %w", stmt[:40], err)
+		}
+	}
+
+	return nil
+}
+
+func migrateV4(ctx context.Context, tx *sql.Tx) error {
+	stmts := []string{
+		`CREATE TABLE reports_new (
+			id TEXT PRIMARY KEY,
+			year INTEGER NOT NULL,
+			month INTEGER NOT NULL,
+			kind TEXT NOT NULL,
+			narrative TEXT NOT NULL,
+			data TEXT NOT NULL,
+			sections TEXT,
+			created_at TEXT NOT NULL,
+			UNIQUE(year, month, kind)
+		)`,
+		`INSERT INTO reports_new (id, year, month, kind, narrative, data, sections, created_at)
+		 SELECT id, year, month,
+		        CASE WHEN sections IS NOT NULL AND sections != '' AND sections != '[]'
+		             THEN 'monthly' ELSE 'weekly' END,
+		        narrative, data, sections, created_at
+		 FROM reports`,
+		`DROP TABLE reports`,
+		`ALTER TABLE reports_new RENAME TO reports`,
+		`INSERT INTO schema_version (version) VALUES (4)`,
 	}
 
 	for _, stmt := range stmts {
